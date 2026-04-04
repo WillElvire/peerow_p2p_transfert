@@ -1,0 +1,728 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Peerow API",
+        "description": "API backend Peerow — authentification JWT, KYC, transferts et notifications.",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:3000",
+            "description": "Développement local"
+        }
+    ],
+    "tags": [
+        { "name": "Health", "description": "État du service" },
+        { "name": "Auth", "description": "Inscription, connexion, profil" },
+        { "name": "KYC", "description": "Vérification d'identité (JWT requis)" },
+        { "name": "Transactions", "description": "Transferts (JWT requis)" },
+        { "name": "Notifications", "description": "Notifications utilisateur (JWT requis)" }
+    ],
+    "components": {
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+                "description": "Token obtenu via POST /api/auth/login ou /api/auth/register"
+            }
+        },
+        "schemas": {
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "error": { "type": "string" }
+                },
+                "required": ["error"]
+            },
+            "UserPublic": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "email": { "type": "string", "format": "email" },
+                    "name": { "type": "string" }
+                },
+                "required": ["id", "email", "name"]
+            },
+            "AuthTokensResponse": {
+                "type": "object",
+                "properties": {
+                    "token": { "type": "string" },
+                    "user": { "$ref": "#/components/schemas/UserPublic" }
+                },
+                "required": ["token", "user"]
+            },
+            "MeResponse": {
+                "type": "object",
+                "properties": {
+                    "user": { "$ref": "#/components/schemas/UserPublic" }
+                },
+                "required": ["user"]
+            },
+            "KycProfile": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["none", "pending", "approved", "rejected"]
+                    },
+                    "firstName": { "type": "string" },
+                    "lastName": { "type": "string" },
+                    "birthDate": { "type": "string" },
+                    "country": { "type": "string" },
+                    "documentType": { "type": "string", "enum": ["id", "passport"] },
+                    "documentFileName": { "type": "string", "nullable": true },
+                    "submittedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "rejectionReason": { "type": "string", "nullable": true }
+                },
+                "required": ["status"]
+            },
+            "BeneficiaryBank": {
+                "type": "object",
+                "description": "Coordonnées bancaires du bénéficiaire (optionnel à la création)",
+                "properties": {
+                    "bankName": { "type": "string", "description": "Nom de l’établissement" },
+                    "iban": { "type": "string", "description": "IBAN (espaces ignorés)" },
+                    "bic": { "type": "string", "description": "BIC / SWIFT" },
+                    "accountNumber": { "type": "string", "description": "Numéro de compte (hors IBAN)" }
+                }
+            },
+            "Transaction": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "createdAt": { "type": "string", "format": "date-time" },
+                    "amount": { "type": "number" },
+                    "currencyFrom": { "type": "string" },
+                    "currencyTo": { "type": "string" },
+                    "amountTo": { "type": "number", "nullable": true },
+                    "beneficiary": { "type": "string" },
+                    "beneficiaryBank": {
+                        "allOf": [{ "$ref": "#/components/schemas/BeneficiaryBank" }],
+                        "nullable": true
+                    },
+                    "corridor": { "type": "string" },
+                    "reference": { "type": "string" },
+                    "status": {
+                        "type": "string",
+                        "enum": ["pending", "processing", "completed", "failed"]
+                    }
+                },
+                "required": [
+                    "id",
+                    "createdAt",
+                    "amount",
+                    "currencyFrom",
+                    "currencyTo",
+                    "beneficiary",
+                    "corridor",
+                    "status"
+                ]
+            },
+            "TransactionListResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/Transaction" }
+                    },
+                    "page": { "type": "integer" },
+                    "limit": { "type": "integer" },
+                    "total": { "type": "integer" },
+                    "totalPages": { "type": "integer" }
+                },
+                "required": ["items", "page", "limit", "total", "totalPages"]
+            },
+            "NotificationItem": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "body": { "type": "string" },
+                    "read": { "type": "boolean" },
+                    "kind": { "type": "string" },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                },
+                "required": ["id", "title", "read", "kind", "createdAt"]
+            },
+            "NotificationListResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/NotificationItem" }
+                    }
+                },
+                "required": ["items"]
+            }
+        }
+    },
+    "paths": {
+        "/health": {
+            "get": {
+                "tags": ["Health"],
+                "summary": "Health check",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": { "type": "string", "example": "ok" },
+                                        "service": { "type": "string", "example": "peerow-backend" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/register": {
+            "post": {
+                "tags": ["Auth"],
+                "summary": "Créer un compte",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["email", "password"],
+                                "properties": {
+                                    "email": { "type": "string", "format": "email" },
+                                    "password": { "type": "string", "minLength": 8 },
+                                    "name": { "type": "string" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Compte créé",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/AuthTokensResponse" }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Validation",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Email déjà utilisé",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "tags": ["Auth"],
+                "summary": "Connexion",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["email", "password"],
+                                "properties": {
+                                    "email": { "type": "string", "format": "email" },
+                                    "password": { "type": "string" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/AuthTokensResponse" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Identifiants incorrects",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/me": {
+            "get": {
+                "tags": ["Auth"],
+                "summary": "Profil connecté",
+                "security": [{ "bearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/MeResponse" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Utilisateur introuvable",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "tags": ["Auth"],
+                "summary": "Mettre à jour le nom",
+                "security": [{ "bearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["name"],
+                                "properties": {
+                                    "name": { "type": "string" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/MeResponse" }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Validation",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/kyc": {
+            "get": {
+                "tags": ["KYC"],
+                "summary": "Lire le dossier KYC",
+                "security": [{ "bearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/KycProfile" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "tags": ["KYC"],
+                "summary": "Mettre à jour le brouillon (hors statut approuvé)",
+                "security": [{ "bearerAuth": [] }],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "firstName": { "type": "string" },
+                                    "lastName": { "type": "string" },
+                                    "birthDate": { "type": "string" },
+                                    "country": { "type": "string" },
+                                    "documentType": { "type": "string", "enum": ["id", "passport"] }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/KycProfile" }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "KYC déjà validé ou erreur",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/kyc/submit": {
+            "post": {
+                "tags": ["KYC"],
+                "summary": "Soumettre le dossier (pending)",
+                "security": [{ "bearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["documentFileName"],
+                                "properties": {
+                                    "firstName": { "type": "string" },
+                                    "lastName": { "type": "string" },
+                                    "birthDate": { "type": "string" },
+                                    "country": { "type": "string" },
+                                    "documentType": { "type": "string", "enum": ["id", "passport"] },
+                                    "documentFileName": { "type": "string" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/KycProfile" }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Validation",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/kyc/demo-approve": {
+            "post": {
+                "tags": ["KYC"],
+                "summary": "Approuver le KYC (démo)",
+                "security": [{ "bearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/KycProfile" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/transactions": {
+            "get": {
+                "tags": ["Transactions"],
+                "summary": "Lister les transactions",
+                "security": [{ "bearerAuth": [] }],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": { "type": "integer", "minimum": 1, "default": 1 }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Filtrer par statut ou `all`",
+                        "schema": {
+                            "type": "string",
+                            "enum": ["all", "pending", "processing", "completed", "failed"],
+                            "default": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/TransactionListResponse" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": ["Transactions"],
+                "summary": "Créer un transfert (KYC approuvé requis)",
+                "security": [{ "bearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "amount",
+                                    "currencyFrom",
+                                    "currencyTo",
+                                    "beneficiary",
+                                    "corridor"
+                                ],
+                                "properties": {
+                                    "amount": { "type": "number" },
+                                    "currencyFrom": { "type": "string" },
+                                    "currencyTo": { "type": "string" },
+                                    "amountTo": { "type": "number", "nullable": true },
+                                    "beneficiary": { "type": "string" },
+                                    "beneficiaryBank": { "$ref": "#/components/schemas/BeneficiaryBank" },
+                                    "corridor": { "type": "string" },
+                                    "reference": { "type": "string" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Créé",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Transaction" }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Validation",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "KYC non approuvé",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/notifications": {
+            "get": {
+                "tags": ["Notifications"],
+                "summary": "Lister les notifications",
+                "security": [{ "bearerAuth": [] }],
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 30 }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/NotificationListResponse" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/notifications/read-all": {
+            "patch": {
+                "tags": ["Notifications"],
+                "summary": "Marquer toutes les notifications comme lues",
+                "security": [{ "bearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": { "type": "boolean", "example": true }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/notifications/{id}/read": {
+            "patch": {
+                "tags": ["Notifications"],
+                "summary": "Marquer une notification comme lue",
+                "security": [{ "bearerAuth": [] }],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": { "type": "string" }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "item": { "$ref": "#/components/schemas/NotificationItem" }
+                                    },
+                                    "required": ["item"]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Identifiant invalide",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Introuvable",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Non authentifié",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
