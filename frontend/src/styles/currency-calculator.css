@@ -1,0 +1,148 @@
+.fx-calc {
+  border-radius: 20px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  padding: 1.75rem 1.5rem 1.5rem;
+  box-shadow: 0 16px 40px rgba(49, 46, 129, 0.07);
+}
+
+.fx-calc-header {
+  margin-bottom: 1.5rem;
+}
+
+.fx-calc-header h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-strong);
+}
+
+.fx-calc-lead {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.fx-calc-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.fx-field label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--indigo-800);
+  margin-bottom: 0.35rem;
+}
+
+.fx-field input,
+.fx-field select {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--white);
+  color: var(--text-strong);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.fx-field input:focus,
+.fx-field select:focus {
+  outline: none;
+  border-color: var(--indigo-500);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+.fx-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+@media (max-width: 520px) {
+  .fx-pair {
+    grid-template-columns: 1fr;
+    justify-items: stretch;
+  }
+
+  .fx-swap {
+    justify-self: center;
+    margin: 0.25rem 0;
+  }
+}
+
+.fx-swap {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--indigo-200);
+  background: var(--indigo-50);
+  color: var(--indigo-800);
+  font-size: 1.15rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition:
+    background 0.2s,
+    transform 0.15s;
+}
+
+.fx-swap:hover {
+  background: var(--indigo-100);
+  transform: rotate(180deg);
+}
+
+.fx-swap:focus-visible {
+  outline: 2px solid var(--indigo-600);
+  outline-offset: 2px;
+}
+
+.fx-result {
+  margin-top: 1.35rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 4rem;
+}
+
+.fx-result-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--indigo-700);
+}
+
+.fx-result-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--indigo-900);
+}
+
+.fx-meta {
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+
+.fx-muted {
+  font-size: 0.9375rem;
+  color: var(--text);
+}
+
+.fx-error {
+  font-size: 0.875rem;
+  color: #b91c1c;
+  line-height: 1.45;
+}
