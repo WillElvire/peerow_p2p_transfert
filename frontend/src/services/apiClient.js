@@ -10,7 +10,7 @@ export function getApiBase() {
   if (typeof raw === 'string' && raw.trim()) {
     return raw.trim().replace(/\/$/, '')
   }
-  return 'http://localhost:5000'
+  return import.meta.env.VITE_ENV === 'production' ? 'https://peerowapi.baudry.pro' : 'http://localhost:5000'
 }
 
 export function getToken() {

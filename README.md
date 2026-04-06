@@ -49,6 +49,27 @@ Variables utiles : définir `JWT_SECRET` avant le premier lancement, par exemple
 
 En build Docker, `VITE_API_URL` est vide : les requêtes API partent en relatif (`/api/...`) via le même hôte que l’interface.
 
+### Docker Hub + Portainer
+
+Un **`Makefile`** à la racine de `peerow/` permet de **construire et pousser** les images applicatives :
+
+```bash
+cd peerow
+make login DOCKERHUB_USER=votre_compte          # une fois
+make build-push DOCKERHUB_USER=votre_compte     # backend + frontend :latest
+make build-push DOCKERHUB_USER=votre_compte TAG=1.2.3
+```
+
+Images produites : **`$(DOCKERHUB_USER)/peerow-backend:$(TAG)`** et **`$(DOCKERHUB_USER)/peerow-frontend:$(TAG)`**.  
+MongoDB reste l’image officielle **`mongo:7`** (pas de build Peerow).
+
+**Portainer** : le Nginx du frontend proxifie vers le hostname Docker **`backend`**. Sur un réseau utilisateur, nommez le conteneur API **`backend`** (ou ajoutez un **alias réseau** `backend` pointant vers le service API) pour que `/api/*` fonctionne. Sinon, reconstruisez le frontend avec une API absolue :  
+`make build-frontend DOCKERHUB_USER=… VITE_API_URL=https://votre-api.example.com`.
+
+Connexion non interactive (CI) : `echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin`.
+
+**Erreur Portainer** : `no matching manifest for linux/amd64` — les images ont été buildées sur une autre arch (souvent **arm64**, Mac Apple Silicon). Rebuild et repoussez avec le Makefile : la cible par défaut utilise **`PLATFORM=linux/amd64`**. Pour un serveur ARM : `make build-push DOCKERHUB_USER=… PLATFORM=linux/arm64`.
+
 ### CI/CD (GitHub Actions → serveur dédié)
 
 Le workflow [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) :

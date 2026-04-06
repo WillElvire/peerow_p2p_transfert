@@ -1,0 +1,89 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: peerow-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+      MONGO_INITDB_DATABASE: peerow
+    volumes:
+      - peerow_mongo_data:/data/db
+    ports:
+      - "27017:27017"
+    # Même réseau que le backend pour que le hostname « mongo » soit résolu (MONGO_URI).
+    networks:
+      - peerow-internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "-u",
+          "root",
+          "-p",
+          "example",
+          "--authenticationDatabase",
+          "admin",
+          "--quiet",
+          "--eval",
+          "db.adminCommand('ping').ok",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 25s
+
+  backend:
+    image: willelvire1/peerow-backend:latest
+    container_name: peerow-backend
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.peerow-back.rule=Host(`peerowapi.baudry.pro`)"
+      - "traefik.http.routers.peerow-back.entrypoints=web-secure"
+      - "traefik.http.routers.peerow-back.tls=true"
+      - "traefik.http.routers.peerow-back.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.peerow-back.middlewares=secHeaders@file"
+    ports:
+      - "5020:5000"
+    environment:
+      # Écoute dans le conteneur sur 5000 (aligné avec EXPOSE / mapping 5020:5000)
+      PORT: "5000"
+      MONGO_URI: mongodb://root:example@mongo:27017/peerow?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:-peerow-dev-change-me}
+      FRONTEND_URL: https://peerow.baudry.pro,http://localhost:8088,http://127.0.0.1:8088
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - peerow-internal
+      - traefik-servicenet
+
+  frontend:
+    image: willelvire1/peerow-frontend:latest
+    container_name: peerow-frontend
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.peerow-front.rule=Host(`peerow.baudry.pro`)"
+      - "traefik.http.routers.peerow-front.entrypoints=web-secure"
+      - "traefik.http.routers.peerow-front.tls=true"
+      - "traefik.http.routers.peerow-front.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.peerow-front.middlewares=secHeaders@file"
+    ports:
+      - "8088:80"
+    depends_on:
+      - backend
+    networks:
+      - traefik-servicenet
+
+volumes:
+  peerow_mongo_data:
+
+networks:
+  # Réseau dédié mongo ↔ backend (pas besoin d’exposer Mongo à Traefik)
+  peerow-internal:
+    driver: bridge
+  traefik-servicenet:
+    external: true

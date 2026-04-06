@@ -86,6 +86,7 @@ app.use("/api/kyc", kycRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/notifications", notificationRoutes);
 
+
 app.use((_req, res) => {
   res.status(404).json({ error: "Route introuvable" });
 });
